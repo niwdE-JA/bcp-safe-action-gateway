@@ -6,9 +6,23 @@ from backend.db import init_db
 from backend.auth import require_admin
 from backend.models import DecisionRequest
 from backend.service import list_pending, get_transfer, decide_transfer, audit_events
-from backend.mcp_server import create_mcp_app
+from backend.mcp_server import create_mcp_app, mcp
+from contextlib import asynccontextmanager
 
-app = FastAPI(title="BCP Safe Action Gateway", version="1.0.0")
+# Build the MCP app first. This initializes its session manager.
+mcp_app = create_mcp_app()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with mcp.session_manager.run():
+        yield
+
+app = FastAPI(
+    title="BCP Safe Action Gateway",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
 init_db()
 STATIC = Path(__file__).parent / "static"
 
@@ -42,4 +56,4 @@ def transfer_decision(transfer_id: str, body: DecisionRequest, user=Depends(requ
 
 # FastMCP already serves its Streamable HTTP endpoint at /mcp. Mount at the
 # root (after the FastAPI routes) so the endpoint is /mcp, not /mcp/mcp.
-app.mount("/", create_mcp_app(), name="mcp")
+app.mount("/", mcp_app, name="mcp")
