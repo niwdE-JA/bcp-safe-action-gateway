@@ -2,15 +2,11 @@ services:
   - type: web
     name: bcp-safe-action-gateway
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /health
-    disk:
-      name: gateway-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: DATABASE_URL
-        value: sqlite:////var/data/gateway.db
+        value: sqlite:////tmp/gateway.db
       - key: MCP_INTEGRATION_TOKEN
         generateValue: true
       - key: ADMIN_USERNAME
