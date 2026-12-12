@@ -10,7 +10,7 @@ from backend.mcp_server import create_mcp_app
 
 app = FastAPI(title="BCP Safe Action Gateway", version="1.0.0")
 init_db()
-app.mount("/mcp", create_mcp_app(), name="mcp")
+app.mount("/", create_mcp_app(), name="mcp")
 STATIC = Path(__file__).parent / "static"
 
 @app.get("/health")
