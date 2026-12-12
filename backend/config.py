@@ -11,6 +11,7 @@ class Settings:
         "HIRING_LAB_BASE_URL",
         "https://lab.hiring.theagilemonkeys.com/api/private/projects/eb59d1c7-3e16-488c-a275-0e9dd5030e9c",
     )
+    public_mcp_url: str = os.getenv("PUBLIC_MCP_URL", "https://bcp-safe-action-gateway.onrender.com")
     hiring_lab_project_key: str = os.getenv("HIRING_LAB_PROJECT_KEY", "")
     proposal_ttl_minutes: int = int(os.getenv("PROPOSAL_TTL_MINUTES", "15"))
     max_transfer_amount: float = float(os.getenv("MAX_TRANSFER_AMOUNT", "1000000"))

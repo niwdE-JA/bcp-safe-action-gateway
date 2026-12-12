@@ -6,8 +6,20 @@ from backend.config import settings
 from backend.db import init_db
 from backend.models import TransferProposal
 from backend.service import propose_transfer as register_transfer, get_transfer, list_pending
+from mcp.server.transport_security import TransportSecuritySettings
 
-mcp = FastMCP("BCP Safe Action Gateway", stateless_http=True)
+mcp = FastMCP(
+    "BCP Safe Action Gateway",
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[
+            "localhost:*",
+            "127.0.0.1:*",
+            settings.public_mcp_url.removeprefix("https://"),
+            f"{settings.public_mcp_url.removeprefix("https://")}:*",
+        ],
+    ),
+)
 
 @mcp.tool()
 def propose_transfer(beneficiary: str, account_reference: str, amount: float,
