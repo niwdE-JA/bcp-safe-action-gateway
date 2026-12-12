@@ -10,7 +10,6 @@ from backend.mcp_server import create_mcp_app
 
 app = FastAPI(title="BCP Safe Action Gateway", version="1.0.0")
 init_db()
-app.mount("/", create_mcp_app(), name="mcp")
 STATIC = Path(__file__).parent / "static"
 
 @app.get("/health")
@@ -40,3 +39,7 @@ def transfer_decision(transfer_id: str, body: DecisionRequest, user=Depends(requ
         raise HTTPException(404, str(e))
     except ValueError as e:
         raise HTTPException(409, str(e))
+
+# FastMCP already serves its Streamable HTTP endpoint at /mcp. Mount at the
+# root (after the FastAPI routes) so the endpoint is /mcp, not /mcp/mcp.
+app.mount("/", create_mcp_app(), name="mcp")
