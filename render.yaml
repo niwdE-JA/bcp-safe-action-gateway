@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: bcp-safe-action-gateway
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: gateway-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////var/data/gateway.db
+      - key: MCP_INTEGRATION_TOKEN
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: reviewer
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: PROPOSAL_TTL_MINUTES
+        value: "15"

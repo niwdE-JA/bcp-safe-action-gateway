@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCP | Safe Transfer Review</title>
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f4f6fa}
+body{margin:0}.wrap{max-width:1050px;margin:36px auto;padding:0 18px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}
+h1{font-size:25px;margin:0 0 5px}.muted{color:#68738a;font-size:14px}
+.notice{background:#fff8e6;border:1px solid #f1d99b;padding:13px 16px;border-radius:10px;margin:18px 0}
+.grid{display:grid;grid-template-columns:1fr 1.2fr;gap:16px}
+.panel{background:white;border:1px solid #e3e8f0;border-radius:12px;padding:18px;min-width:0}
+.list button{width:100%;text-align:left;background:white;border:1px solid #e5e9f0;padding:13px;border-radius:9px;margin:7px 0;cursor:pointer}
+.list button.active{border-color:#3569d4;background:#f4f7ff}
+.status{display:inline-block;border-radius:20px;padding:4px 9px;background:#fff2d8;color:#805600;font-size:12px}
+dl{display:grid;grid-template-columns:150px 1fr;gap:10px;font-size:14px}dt{color:#6b7486}dd{margin:0;overflow-wrap:anywhere}
+input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #ccd3df;border-radius:8px;margin:8px 0 12px}
+button.action{border:0;border-radius:8px;padding:11px 15px;cursor:pointer;font-weight:600;margin-right:8px}
+.approve{background:#176b48;color:white}.reject{background:#a62c37;color:white}.secondary{background:#e9edf4;color:#263248}
+button:disabled{opacity:.45;cursor:not-allowed}.events{font-size:12px;color:#657087;line-height:1.8;overflow-wrap:anywhere}
+.empty{color:#7b8495;padding:20px 0}
+@media(max-width:720px){.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}dl{grid-template-columns:120px 1fr}}
+</style></head>
+<body><div class="wrap">
+<header><div><h1>Safe Transfer Gateway</h1><div class="muted">BCP banking assistant · Human approval console</div></div><button class="action secondary" onclick="load()">Refresh</button></header>
+<div class="notice"><b>Simulation only.</b> Approving a proposal records a simulated execution. No bank, payment network or external account is contacted.</div>
+<div class="grid">
+<section class="panel"><h3>Pending proposals</h3><div id="items" class="list"><div class="empty">Loading…</div></div></section>
+<section class="panel"><h3>Transfer review</h3><div id="detail" class="empty">Select a proposal to inspect it.</div></section>
+</div></div>
+<script>
+let selected=null, current=null;
+async function api(path,opts={}) {
+  const r=await fetch(path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})},credentials:'same-origin'});
+  if(r.status===401){document.getElementById('detail').textContent='Reviewer login required. Your browser will request the dashboard credentials.';}
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.detail||data.error||`HTTP ${r.status}`);
+  return data;
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function load(){
+ try{
+  const rows=await api('/api/transfers');
+  const el=document.getElementById('items');
+  el.innerHTML=rows.length?rows.map(x=>`<button class="${selected===x.id?'active':''}" onclick="select('${esc(x.id)}')"><b>${esc(x.beneficiary)}</b><br><span class="muted">${esc(x.currency)} ${Number(x.amount).toFixed(2)} · ${esc(x.id)}</span></button>`).join(''):'<div class="empty">No pending proposals.</div>';
+  if(selected) await select(selected,false);
+ }catch(e){document.getElementById('items').textContent=e.message;}
+}
+async function select(id,refresh=true){
+ selected=id;
+ try{
+  const d=await api('/api/transfers/'+encodeURIComponent(id)); current=d.transfer;
+  const x=current, pending=x.status==='pending';
+  const phrase=`CONFIRM ${x.id} ${Number(x.amount).toFixed(2)} ${x.currency}`;
+  document.getElementById('detail').innerHTML=`
+  <p><span class="status">${esc(x.status.toUpperCase())}</span></p>
+  <dl><dt>Beneficiary</dt><dd>${esc(x.beneficiary)}</dd><dt>Account reference</dt><dd>${esc(x.account_reference)}</dd><dt>Amount</dt><dd><b>${esc(x.currency)} ${Number(x.amount).toFixed(2)}</b></dd><dt>Transfer ID</dt><dd>${esc(x.id)}</dd><dt>Created</dt><dd>${esc(x.created_at)}</dd><dt>Expires</dt><dd>${esc(x.expires_at)}</dd><dt>Execution reference</dt><dd>${esc(x.execution_reference||'Not executed')}</dd></dl>
+  ${pending?`<hr><p class="muted">To approve, enter this exact confirmation phrase:</p><code>${esc(phrase)}</code><input id="phrase" autocomplete="off" placeholder="Type the confirmation phrase exactly"><button class="action approve" onclick="decide('approve')">Approve & simulate</button><button class="action reject" onclick="decide('reject')">Reject</button>`:''}
+  <hr><b>Audit history</b><div class="events">${d.events.map(e=>`${esc(e.created_at)} · ${esc(e.actor)} · ${esc(e.event_type)}`).join('<br>')||'No events'}</div>`;
+  if(refresh) await loadListOnly();
+ }catch(e){document.getElementById('detail').textContent=e.message;}
+}
+async function loadListOnly(){
+ const rows=await api('/api/transfers');
+ document.getElementById('items').innerHTML=rows.length?rows.map(x=>`<button class="${selected===x.id?'active':''}" onclick="select('${esc(x.id)}')"><b>${esc(x.beneficiary)}</b><br><span class="muted">${esc(x.currency)} ${Number(x.amount).toFixed(2)} · ${esc(x.id)}</span></button>`).join(''):'<div class="empty">No pending proposals.</div>';
+}
+async function decide(decision){
+ try{
+  const phrase=decision==='approve'?document.getElementById('phrase').value:'REJECT '+current.id;
+  await api('/api/transfers/'+encodeURIComponent(current.id)+'/decision',{method:'POST',body:JSON.stringify({decision,confirmation_phrase:phrase})});
+  await select(current.id); alert(decision==='approve'?'Simulated execution completed.':'Transfer rejected.');
+ }catch(e){alert(e.message);}
+}
+load();
+</script></body></html>
